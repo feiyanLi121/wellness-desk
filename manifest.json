@@ -1,0 +1,25 @@
+{
+  "name": "一起来自律养生吧",
+  "short_name": "一起来自律",
+  "description": "作息 / 练功 / 挑战 / 阅读 / 便便健康打卡，月历复盘",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f7f4",
+  "theme_color": "#2e8b6f",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
