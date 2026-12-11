@@ -1,0 +1,11 @@
+# 仅同步 PWA 部署所需文件，其余全部忽略
+.workbuddy/
+miniprogram/
+node_modules/
+server.js
+PWA部署说明.md
+sync-github.bat
+~/
+*.log
+.DS_Store
+Thumbs.db

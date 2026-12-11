@@ -1,7 +1,7 @@
 /* 双人自律养生学习工作台 —— PWA Service Worker
  * 缓存核心静态资源，实现离线打卡；云端同步接口(/api/state)始终走网络不缓存。
  */
-const CACHE = 'dw-pwa-v8';
+const CACHE = 'dw-pwa-v9';
 const ASSETS = ['./index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (event) => {

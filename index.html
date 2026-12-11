@@ -55,6 +55,8 @@ label{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
 .cal-cell:hover{border-color:var(--primary);box-shadow:0 0 0 2px rgba(46,139,111,.15)}
 .cal-cell.empty{background:transparent;border:none;cursor:default}
 .cal-cell.today{border-color:var(--accent);box-shadow:0 0 0 2px rgba(232,161,58,.25)}
+.cal-cell.future{background:#f4f6f5;opacity:.6}
+.cal-cell.future .dnum{color:#b3bdb8}
 .cal-cell .dnum{font-weight:700;font-size:13px;color:var(--sub)}
 .cal-cell .tag{font-size:11px;border-radius:6px;padding:1px 5px;display:inline-block;margin:2px 2px 0 0}
 .tag.green{background:var(--green);color:var(--green-t)}
@@ -451,6 +453,7 @@ function poopQuickCard(){
   return card;
 }
 function openPoopDetail(ds,rec){
+  if(isFuture(ds)){openModal(`${ds} 便便`,futureBlock(ds),null,{readOnly:true});return;}
   rec=rec||{};
   const colorOpts=[{v:'brown',t:'黄褐色',dot:'#D2B48C'},{v:'dark',t:'深棕色',dot:'#8B4513'},{v:'green',t:'青绿色',dot:'#6B8E23'},{v:'black',t:'黑色',dot:'#2C2C2C'},{v:'red',t:'鲜红带血',dot:'#CD5C5C'}];
   const statusOpts=[{v:'normal',t:'正常'},{v:'constipated',t:'便秘'},{v:'diarrhea',t:'拉肚子'},{v:'sticky',t:'黏腻'}];
@@ -479,6 +482,7 @@ function setupPoopSeg(){
 }
 function readPoopSel(){const out={color:null,status:null,shape:null,amount:null,feels:[]};document.querySelectorAll('#modalBody .seg').forEach(seg=>{const k=seg.dataset.g;if(seg.dataset.multi==='1'){out[k]=[...seg.querySelectorAll('button.active')].map(b=>b.dataset.v);}else{const a=seg.querySelector('button.active');out[k]=a?a.dataset.v:null;}});return out;}
 function openPoopMiss(ds){
+  if(isFuture(ds)){openModal(`${ds} 便便`,futureBlock(ds),null,{readOnly:true});return;}
   const opts=[{v:'nointent',t:'完全没有便意'},{v:'blocked',t:'有便意但排不出'},{v:'little',t:'排便量极少、有明显不尽感'}];
   let html=`<p class="muted">${ds} · 今日未正常排便，选择原因：</p><div class="seg" id="missSeg" data-g="miss" data-multi="0" style="flex-wrap:wrap">`;
   opts.forEach(o=>{html+=`<button type="button" data-v="${o.v}" style="margin:3px">${o.t}</button>`;});
@@ -501,17 +505,19 @@ function openPoopResult(ds,rec,dg,readOnly){
   if(!readOnly){const foot=$('modalFoot');const again=el('button','btn');again.textContent='再记一次';again.onclick=()=>{closeModal();openPoopDetail(ds,{});};foot.insertBefore(again,foot.firstChild);}
 }
 function openPoopDay(ds){
-  const d=getPoopDay(ds);const recs=poopRecords(ds);const editable=recs.length>0||canEdit(ds);
+  const future=isFuture(ds);
+  const d=getPoopDay(ds);const recs=poopRecords(ds);const editable=!future&&(recs.length>0||canEdit(ds));
   const c=el('div');
   c.innerHTML=`<p class="muted">${ds} · 便便健康</p>`;
   if(recs.length){recs.forEach((r,i)=>{const sc=poopRecordScore(r);const box=el('div','todo');const t=r.type==='miss'?'未排便（'+({'nointent':'无便意','blocked':'有便意排不出','little':'量少不尽'}[r.reason]||'')+'）':(POOP_SHAPE_NAME[r.shape]||'')+'·'+(POOP_STATUS_NAME[r.status]||'');box.innerHTML=`<span class="ic">${r.type==='miss'?'❌':'💩'}</span><span class="nm">第${i+1}次：${t}　<b>评分 ${sc.toFixed(1)}</b></span>`;const view=el('button','btn sm');view.textContent='分析';view.onclick=()=>{closeModal();openPoopResult(ds,r,poopDiagnose(r,ds),true);};box.appendChild(view);const del=el('button','btn sm');del.textContent='删除';del.style.marginLeft='4px';del.style.background='#f7faf8';del.style.color='#a8323a';del.onclick=()=>{confirmDialog('确定删除这次排便记录吗？',()=>{state.poop[ds].records.splice(i,1);if(!state.poop[ds].records.length){state.poop[ds].records=[];}state.poop[ds].updatedAt=Date.now();save();renderAll();closeModal();toast('已删除');});};box.appendChild(del);c.appendChild(box);});}
   else c.appendChild(Object.assign(el('p','muted'),{textContent:'当天还没有排便记录。'}));
   if(editable){const add=el('div','row');add.style.marginTop='8px';const b1=el('button','btn primary');b1.textContent='✅ 拉完了';b1.onclick=()=>{closeModal();openPoopDetail(ds,{});};const b2=el('button','btn');b2.textContent='❌ 没拉出来';b2.onclick=()=>{closeModal();openPoopMiss(ds);};add.appendChild(b1);add.appendChild(b2);c.appendChild(add);}
+  else if(future)c.insertAdjacentHTML('beforeend',futureBlock(ds));
   else c.appendChild(Object.assign(el('p','note'),{textContent:'该日期已超过7天补卡期限，仅可查看历史记录。'}));
-  const rest=el('label');rest.style.display='block';rest.style.marginTop='10px';rest.innerHTML=`<input type="checkbox" id="poop_rest" ${d&&d.restDay?'checked':''}> 标记为「特殊时期」（不计入排便报告）`;c.appendChild(rest);
+  if(!future){const rest=el('label');rest.style.display='block';rest.style.marginTop='10px';rest.innerHTML=`<input type="checkbox" id="poop_rest" ${d&&d.restDay?'checked':''}> 标记为「特殊时期」（不计入排便报告）`;c.appendChild(rest);}
   openModal(`${ds} 便便`,'',null,{readOnly:true});
   $('modalBody').innerHTML='';$('modalBody').appendChild(c);
-  const foot=$('modalFoot');foot.innerHTML='';const saveRest=el('button','btn primary');saveRest.textContent='保存';saveRest.onclick=()=>{if(!state.poop[ds])state.poop[ds]={restDay:false,records:[]};state.poop[ds].restDay=chk('poop_rest');state.poop[ds].updatedAt=Date.now();save();renderAll();toast('已更新');};const close=el('button','btn');close.textContent='关闭';close.onclick=closeModal;foot.appendChild(saveRest);foot.appendChild(close);
+  const foot=$('modalFoot');foot.innerHTML='';if(!future){const saveRest=el('button','btn primary');saveRest.textContent='保存';saveRest.onclick=()=>{if(!state.poop[ds])state.poop[ds]={restDay:false,records:[]};state.poop[ds].restDay=chk('poop_rest');state.poop[ds].updatedAt=Date.now();save();renderAll();toast('已更新');};foot.appendChild(saveRest);}const close=el('button','btn');close.textContent='关闭';close.onclick=closeModal;foot.appendChild(close);
 }
 function poopCalendarCard(){
   const card=el('div','card');card.style.marginTop='14px';
@@ -596,10 +602,12 @@ function buildCalendar(year,month,paint){
   const first=(new Date(year,month,1).getDay()-ws+7)%7;
   for(let i=0;i<first;i++)grid.appendChild(el('div','cal-cell empty'));
   const dim=daysInMonth(year,month);
-  for(let d=1;d<=dim;d++){const ds=`${year}-${pad(month+1)}-${pad(d)}`;const cell=el('div','cal-cell');if(ds===today())cell.classList.add('today');paint(cell,ds,d);grid.appendChild(cell);}
+  for(let d=1;d<=dim;d++){const ds=`${year}-${pad(month+1)}-${pad(d)}`;const cell=el('div','cal-cell');if(ds===today())cell.classList.add('today');else if(ds>today())cell.classList.add('future');paint(cell,ds,d);grid.appendChild(cell);}
   wrap.appendChild(grid);return wrap;
 }
-function canEdit(d){return diffDays(d,today())<=7;}
+function isFuture(d){return d>today();}
+function canEdit(d){return !isFuture(d)&&diffDays(d,today())<=7;}
+function futureBlock(ds){return isFuture(ds)?`<div class="note">⛔ ${ds} 是未来的日期，不能提前录入内容，到那天再记录吧。</div>`:'';}
 function memberBadge(w){return `<b style="color:${state.persons[w].color}">${esc(state.persons[w].name)}</b>`;}
 
 /* ============ 视图：总览日历 ============ */
@@ -653,14 +661,16 @@ function todoList(w){
 }
 function openDayMenu(ds){
   const c=el('div');
+  const future=isFuture(ds);
   c.innerHTML=`<p class="muted">选择要录入的模块（${ds}）</p>`;
-  const mk=(label,fn)=>{const b=el('button','btn sm primary');b.style.margin='4px';b.textContent=label;b.onclick=()=>{closeModal();fn();};c.appendChild(b);};
+  const mk=(label,fn)=>{if(future)return;const b=el('button','btn sm primary');b.style.margin='4px';b.textContent=label;b.onclick=()=>{closeModal();fn();};c.appendChild(b);};
   mk('😴 作息',()=>openSleepModal(ds,UI.member));
   mk('🧘 运动拉伸',()=>openExerciseModal(ds,UI.member));
   mk('📖 阅读',()=>openReadingModal(ds,UI.member));
   if(activeChallenges().length)mk('🎯 挑战',()=>pickChallengeCheckin(ds));
   if(state.options.otherSport)mk('🏓 其他运动',()=>openTtModal(ds,UI.member));
   mk('🚽 排便',()=>openPoopDay(ds));
+  if(future)c.insertAdjacentHTML('beforeend',futureBlock(ds));
   openModal(`${ds} 录入`,c.innerHTML,null,{readOnly:true});
   // re-bind after re-render
   $('modalBody').innerHTML='';$('modalBody').appendChild(c);
@@ -671,7 +681,7 @@ function openDayMenu(ds){
 function openSleepModal(ds,w){
   const rec=getSleep(ds,w);const p=state.persons[w];
   const existing=state.sleep[ds]&&state.sleep[ds][w];
-  const readOnly=!existing&&!canEdit(ds);
+  const readOnly=isFuture(ds)||(!existing&&!canEdit(ds));
   let html=`<div class="fld"><label>使用者</label>${memberBadge(w)}</div>
     <div class="fld"><label>目标入睡</label><input type="time" id="m_ts" value="${rec.targetSleep}"></div>
     <div class="fld"><label>目标起床</label><input type="time" id="m_tw" value="${rec.targetWake}"></div>
@@ -679,7 +689,8 @@ function openSleepModal(ds,w){
     <div class="fld"><label>实际起床</label><input type="time" id="m_aw" value="${rec.actualWake}"></div>`;
   if(state.options.sleepQuality)html+=`<div class="fld"><label>睡眠质量（1-5）</label><input type="number" min="1" max="5" id="m_sq" value="${rec.sleepQuality||''}"></div>`;
   html+=`<div class="fld"><label><input type="checkbox" id="m_rest" ${rec.restDay?'checked':''}> 休息日（不计分）</label></div>`;
-  if(readOnly)html+=`<div class="note">该日期已超过7天补卡期限，仅可查看。</div>`;
+  if(isFuture(ds))html+=futureBlock(ds);
+  else if(readOnly)html+=`<div class="note">该日期已超过7天补卡期限，仅可查看。</div>`;
   else if(ds<today())html+=`<div class="note">补卡录入：该日期为过去日期，保存后将标记为补卡。</div>`;
   const onDel=existing?()=>{delete state.sleep[ds][w];if(Object.keys(state.sleep[ds]).length===0)delete state.sleep[ds];save();renderAll();toast('已删除作息记录');}:null;
   openModal(`${ds} 作息打卡`,html,()=>{
@@ -689,7 +700,7 @@ function openSleepModal(ds,w){
 }
 function openExerciseModal(ds,w){
   const rec=getEx(ds,w);const existing=state.exercise[ds]&&state.exercise[ds][w];
-  const readOnly=!existing&&!canEdit(ds);
+  const readOnly=isFuture(ds)||(!existing&&!canEdit(ds));
   const picked=exTypes(rec);
   const boxes=EX_TYPES.map(([k,n])=>`<label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-weight:400;color:var(--ink)"><input type="checkbox" class="m_ex" value="${k}" ${picked.includes(k)?'checked':''}${readOnly?' disabled':''}> ${n}</label>`).join('');
   let html=`<div class="fld"><label>使用者</label>${memberBadge(w)}</div>
@@ -697,7 +708,8 @@ function openExerciseModal(ds,w){
     <div class="fld" id="m_other_wrap" style="${picked.includes('other')?'':'display:none'}"><label>其他运动（备注：）</label><input type="text" id="m_other" value="${esc(rec.otherNote||'')}" placeholder="如：跑步、游泳、跳绳"></div>
     <div class="fld"><label>感受备注</label><textarea id="m_note" class="auto-textarea" placeholder="今天运动拉伸有什么感受？">${esc(rec.note||'')}</textarea></div>
     <div class="fld"><label><input type="checkbox" id="m_rest" ${rec.restDay?'checked':''}> 休息日（不计分）</label></div>`;
-  if(readOnly)html+=`<div class="note">该日期已超过7天补卡期限，仅可查看。</div>`;
+  if(isFuture(ds))html+=futureBlock(ds);
+  else if(readOnly)html+=`<div class="note">该日期已超过7天补卡期限，仅可查看。</div>`;
   const onDel=existing?()=>{delete state.exercise[ds][w];if(Object.keys(state.exercise[ds]).length===0)delete state.exercise[ds];save();renderAll();toast('已删除运动拉伸记录');}:null;
   openModal(`${ds} 运动拉伸打卡`,html,()=>{
     const types=Array.from(document.querySelectorAll('#m_exbox .m_ex')).filter(c=>c.checked).map(c=>c.value);
@@ -709,13 +721,14 @@ function openExerciseModal(ds,w){
 }
 function openReadingModal(ds,w){
   const rec=getRead(ds,w);const existing=state.reading[ds]&&state.reading[ds][w];
-  const readOnly=!existing&&!canEdit(ds);
+  const readOnly=isFuture(ds)||(!existing&&!canEdit(ds));
   let html=`<div class="fld"><label>使用者</label>${memberBadge(w)}</div>
     <div class="fld"><label>书名</label><input type="text" id="m_book" value="${esc(rec.book)}" placeholder="如：百年孤独"></div>
     <div class="fld"><label>当日阅读页数</label><input type="number" id="m_pages" value="${rec.pages||''}"></div>
     <div class="fld"><label>今日读后感</label><textarea id="m_note" class="auto-textarea" placeholder="今天读完后有什么想法、收获或触动？">${esc(rec.note||'')}</textarea></div>
     <div class="fld"><label><input type="checkbox" id="m_rest" ${rec.restDay?'checked':''}> 休息日（不计分）</label></div>`;
-  if(readOnly)html+=`<div class="note">该日期已超过7天补卡期限，仅可查看。</div>`;
+  if(isFuture(ds))html+=futureBlock(ds);
+  else if(readOnly)html+=`<div class="note">该日期已超过7天补卡期限，仅可查看。</div>`;
   else if(ds<today())html+=`<div class="note">补卡录入：保存后将标记为补卡。</div>`;
   const onDel=existing?()=>{delete state.reading[ds][w];if(Object.keys(state.reading[ds]).length===0)delete state.reading[ds];save();renderAll();toast('已删除阅读记录');}:null;
   openModal(`${ds} 阅读打卡`,html,()=>{
@@ -743,6 +756,7 @@ function pickChallengeCheckin(ds){
   const foot=$('modalFoot');foot.innerHTML='';const cancel=el('button','btn');cancel.textContent='关闭';cancel.onclick=closeModal;foot.appendChild(cancel);
 }
 function openChallengeCheckin(ds,id){
+  if(isFuture(ds)){openModal(`${ds} 挑战打卡`,futureBlock(ds),null,{readOnly:true});return;}
   const c=id?findChallenge(id):challengeActive();if(!c)return;
   const has=c.checkins[ds]!=null;
   const unitLabel=c.unit?`当日完成量（${c.unit}）`:'完成打卡';
@@ -762,6 +776,7 @@ function openChallengeCheckin(ds,id){
   },{onDelete:onDel});
 }
 function openTtModal(ds,w){
+  if(isFuture(ds)){openModal(`${ds} 其他运动`,futureBlock(ds),null,{readOnly:true});return;}
   const rec=getTt(ds,w);const existing=state.otherSport[ds]&&state.otherSport[ds][w];
   const html=`<div class="fld"><label>使用者</label>${memberBadge(w)}</div>
     <div class="fld"><label><input type="checkbox" id="m_done" ${rec.done?'checked':''}> 完成运动打卡</label></div>
@@ -809,10 +824,12 @@ function exCount(w){let c=0;scopeDays().forEach(d=>{const r=state.exercise[d]&&s
 function statCard(label,val,fmtFn){const col=el('div','col');const st=el('div','stat');st.innerHTML=`<div class="v">${fmtFn(val)}</div><div class="l">${esc(label)}</div>`;col.appendChild(st);return col;}
 function openHealthDay(ds){
   const c=el('div');
+  const future=isFuture(ds);
   c.innerHTML=`<p class="muted">${ds}</p>`;
-  const mk=(label,fn)=>{const b=el('button','btn sm primary');b.style.margin='4px';b.textContent=label;b.onclick=()=>{closeModal();fn();};c.appendChild(b);};
+  const mk=(label,fn)=>{if(future)return;const b=el('button','btn sm primary');b.style.margin='4px';b.textContent=label;b.onclick=()=>{closeModal();fn();};c.appendChild(b);};
   mk('😴 作息',()=>openSleepModal(ds,UI.member));
   mk('🧘 运动拉伸',()=>openExerciseModal(ds,UI.member));
+  if(future)c.insertAdjacentHTML('beforeend',futureBlock(ds));
   openModal(`${ds} 录入`,'',null,{readOnly:true});
   $('modalBody').innerHTML='';$('modalBody').appendChild(c);
   const foot=$('modalFoot');foot.innerHTML='';const cancel=el('button','btn');cancel.textContent='关闭';cancel.onclick=closeModal;foot.appendChild(cancel);
@@ -897,7 +914,7 @@ function renderMerit(){
 }
 function openMeritModal(ds){
   const rec=getMerit(ds);const existing=!!state.merit[ds];
-  const readOnly=!existing&&!canEdit(ds);
+  const readOnly=isFuture(ds)||(!existing&&!canEdit(ds));
   const dis=readOnly?' disabled':'';
   let html=`<div class="fld"><label>日期</label><b>${ds}</b></div>
     <div class="fld"><label><input type="checkbox" id="m_good" ${rec.good?'checked':''}${dis}> 今日做了好事 / 善事</label>
@@ -905,7 +922,8 @@ function openMeritModal(ds){
     <div class="fld"><label><input type="checkbox" id="m_bad" ${rec.bad?'checked':''}${dis}> 今日做了恶事 / 不当之事</label>
       <textarea id="m_bad_note" class="auto-textarea" placeholder="具体是什么事？每行一条&#10;如：说了伤人的话 / 拖延没完成任务">${esc(rec.badNote||'')}</textarea></div>
     <div class="note">如实记录即可。善事与恶事可以同时记录，互不冲突。</div>`;
-  if(readOnly)html+=`<div class="note">该日期已超过7天补卡期限，仅可查看。</div>`;
+  if(isFuture(ds))html+=futureBlock(ds);
+  else if(readOnly)html+=`<div class="note">该日期已超过7天补卡期限，仅可查看。</div>`;
   const onDel=existing?()=>{delete state.merit[ds];save();renderAll();toast('已删除功过记录');}:null;
   openModal(`${ds} 功过录`,html,()=>{
     const good=chk('m_good'),bad=chk('m_bad');
@@ -1088,7 +1106,8 @@ function renderReading(){
 }
 function openReadDay(ds){
   const c=el('div');c.innerHTML=`<p class="muted">${ds}</p>`;
-  const b=el('button','btn sm primary');b.style.margin='4px';b.textContent='录入阅读';b.onclick=()=>{closeModal();openReadingModal(ds,UI.member);};c.appendChild(b);
+  if(isFuture(ds)){c.insertAdjacentHTML('beforeend',futureBlock(ds));}
+  else{const b=el('button','btn sm primary');b.style.margin='4px';b.textContent='录入阅读';b.onclick=()=>{closeModal();openReadingModal(ds,UI.member);};c.appendChild(b);}
   openModal(`${ds} 阅读录入`,'',null,{readOnly:true});
   $('modalBody').innerHTML='';$('modalBody').appendChild(c);
   const foot=$('modalFoot');foot.innerHTML='';const cancel=el('button','btn');cancel.textContent='关闭';cancel.onclick=closeModal;foot.appendChild(cancel);
@@ -1409,6 +1428,7 @@ function renderAll(){['overview','health','challenge','reading','diary','merit',
 function showHelp(){
   const html=`<div class="fld"><b>欢迎使用一起来自律养生吧</b></div>
   <div class="fld"><p><b>三大板块：</b>身体健康（作息+运动拉伸）、挑战、阅读记录，配合月历视图与趋势复盘，帮助你一个人也能坚持自律。</p></div>
+  <div class="fld"><p><b>录入时间规则：</b>所有模块（作息 / 运动拉伸 / 阅读 / 挑战 / 便便 / 321日记 / 功过录）都<b>只能记录今天或过去的日期</b>；未来日期在月历中显示为灰色，点击后只提示、不可录入内容。过去的日期可随时补记。</p></div>
   <div class="fld"><p><b>计分规则：</b></p>
     <p>· 作息：实际与目标偏差≤15分钟=绿(100分)，≤45分钟=黄(60分)，其余=红(0分)。休息日不计分。</p>
     <p>· 运动拉伸：金刚功 / 八段锦 / 肩颈拉伸 / 腰部拉伸 / 乒乓球 / 其他运动（可多选，勾选"其他运动"需填备注）。每天选 1 项得 1 分，选 2 项及以上得 2 分（满分），未选 0 分。统计连续天数。</p>
