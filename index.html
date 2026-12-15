@@ -62,8 +62,9 @@ label{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
 .tag.green{background:var(--green);color:var(--green-t)}
 .tag.yellow{background:var(--yellow);color:var(--yellow-t)}
 .tag.red{background:var(--red);color:var(--red-t)}
+.tag.sleep{background:#e3ecff;color:#2f4fb0;font-weight:700}
 .tag.ex{background:#cfe8df;color:#1f6b54;font-weight:700}
-.tag.pages{background:#eaf1ff;color:#3a5bbf}
+.tag.pages{background:#fbd9da;color:#a8323a;font-weight:700}
 .tag.mk{background:#efe7fb;color:#6b46c1}
 .tag.diary{background:#fde7f3;color:#b13a86;font-weight:700}
 .cell-diary{background:#fdf2f8 !important}
@@ -627,19 +628,19 @@ function renderOverview(){
   cal.appendChild(buildCalendar(UI.year,UI.month,(cell,ds,d)=>{
     cell.appendChild(Object.assign(el('div','dnum'),{textContent:d}));
     const s=getSleep(ds,w);const ex=getEx(ds,w);const rd=getRead(ds,w);
-    const st=sleepStatus(s);if(st)cell.appendChild(Object.assign(el('span','tag '+st),{textContent:'睡'}));
+    if(sleepStatus(s))cell.appendChild(Object.assign(el('span','tag sleep'),{textContent:'睡'}));
     if(exHas(ex)){cell.appendChild(Object.assign(el('span','tag ex'),{textContent:exTag(ex)}));cell.classList.add('cell-ex');}
     if(rd.pages>0)cell.appendChild(Object.assign(el('span','tag pages'),{textContent:rd.pages+'页'}));
     if(state.options.otherSport&&getTt(ds,w).done)cell.appendChild(Object.assign(el('span','tag mk'),{textContent:'动'}));
     const pds=poopDayScore(ds);
-    if(pds!=null){const pcol=poopDayColor(pds);cell.appendChild(Object.assign(el('span','tag '+pcol),{textContent:'便'}));}
+    if(pds!=null)cell.appendChild(Object.assign(el('span','tag poop'),{textContent:'便'}));
     cell.onclick=()=>openDayMenu(ds);
   }));
   c.appendChild(cal);
   v.appendChild(c);
   // legend
   const lg=el('div','legend');
-  lg.innerHTML=`<span><i class="dot" style="background:var(--green)"></i>作息达标</span><span><i class="dot" style="background:var(--yellow)"></i>轻微偏差</span><span><i class="dot" style="background:var(--red)"></i>不达标</span><span><i class="dot" style="background:#cfe8df"></i>运动拉伸</span><span><i class="dot" style="background:#eaf1ff"></i>阅读页数</span><span><i class="dot" style="background:#d8f0e0"></i>便便健康</span>`;
+  lg.innerHTML=`<span><i class="dot" style="background:#e3ecff"></i>作息打卡</span><span><i class="dot" style="background:#cfe8df"></i>运动拉伸打卡</span><span><i class="dot" style="background:#fbd9da"></i>阅读打卡</span><span><i class="dot" style="background:#f3e9df"></i>便便健康</span>`;
   if(state.options.otherSport)lg.innerHTML+='<span><i class="dot" style="background:#efe7fb"></i>其他运动</span>';
   c.appendChild(lg);
   v.appendChild(todo);
@@ -798,15 +799,15 @@ function renderHealth(){
   c.appendChild(buildCalendar(UI.year,UI.month,(cell,ds,d)=>{
     cell.appendChild(Object.assign(el('div','dnum'),{textContent:d}));
     const s=getSleep(ds,w);const ex=getEx(ds,w);
-    const st=sleepStatus(s);if(st)cell.appendChild(Object.assign(el('span','tag '+st),{textContent:'睡'}));
+    if(sleepStatus(s))cell.appendChild(Object.assign(el('span','tag sleep'),{textContent:'睡'}));
     if(exHas(ex)){cell.appendChild(Object.assign(el('span','tag ex'),{textContent:exTag(ex)}));cell.classList.add('cell-ex');}
     if(state.options.sleepQuality&&s.sleepQuality)cell.appendChild(Object.assign(el('span','tag mk'),{textContent:'★'+s.sleepQuality}));
     const hpds=poopDayScore(ds);
-    if(hpds!=null){const hpcol=poopDayColor(hpds);cell.appendChild(Object.assign(el('span','tag '+hpcol),{textContent:'便'}));}
+    if(hpds!=null)cell.appendChild(Object.assign(el('span','tag poop'),{textContent:'便'}));
     cell.onclick=()=>openHealthDay(ds);
   }));
   const lg=el('div','legend');
-  lg.innerHTML=`<span><i class="dot" style="background:var(--green)"></i>作息达标</span><span><i class="dot" style="background:var(--yellow)"></i>轻微偏差</span><span><i class="dot" style="background:var(--red)"></i>不达标</span><span><i class="dot" style="background:#cfe8df"></i>运动拉伸完成</span><span><i class="dot" style="background:#d8f0e0"></i>便便健康</span>`;
+  lg.innerHTML=`<span><i class="dot" style="background:#e3ecff"></i>作息打卡</span><span><i class="dot" style="background:#cfe8df"></i>运动拉伸打卡</span><span><i class="dot" style="background:#f3e9df"></i>便便健康</span>`;
   if(state.options.sleepQuality)lg.innerHTML+='<span><i class="dot" style="background:#efe7fb"></i>睡眠品质</span>';
   c.appendChild(lg);v.appendChild(c);
   // stats
