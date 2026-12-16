@@ -74,6 +74,7 @@ label{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
 .cell-poop-yellow{background:#fdf6e3 !important}
 .cell-poop-red{background:#fde9ea !important}
 .tag.poop{background:#f3e9df;color:#8b5a2b}
+.tag.poop-miss{background:#e8eaed;color:#5f6772;font-weight:700}
 .tag.good{background:var(--green);color:var(--green-t);font-weight:700}
 .tag.bad{background:var(--red);color:var(--red-t);font-weight:700}
 .cell-good{background:#e9f7ee !important}
@@ -407,6 +408,8 @@ function setPoopRecord(ds,rec){if(!state.poop[ds])state.poop[ds]={restDay:false,
 function poopRecordScore(rec){if(rec.type==='miss')return 0;const shape={banana:4,granular:1.5,soft:2.5,watery:1,flat:2.5}[rec.shape]||0;const status={normal:3,sticky:2,constipated:1,diarrhea:1}[rec.status]||0;const color={brown:2,dark:1.5,green:1,black:0.5,red:0.5}[rec.color]||0;const amount={normal:1,little:0.5,much:0.5,tiny:0}[rec.amount]||0;return shape+status+color+amount;}
 function poopDayScore(ds){const rs=poopRecords(ds);if(!rs.length)return null;let w=10;rs.forEach(r=>{w=Math.min(w,poopRecordScore(r));});return w;}
 function poopDayColor(s){if(s==null)return null;if(s>=7)return 'green';if(s>=4)return 'yellow';return 'red';}
+function poopDayKinds(ds){const rs=poopRecords(ds);return {done:rs.some(r=>r.type!=='miss'),miss:rs.some(r=>r.type==='miss')};}
+function poopTags(cell,ds){const k=poopDayKinds(ds);if(k.done)cell.appendChild(Object.assign(el('span','tag poop'),{textContent:'便'}));if(k.miss)cell.appendChild(Object.assign(el('span','tag poop-miss'),{textContent:'未排'}));}
 function poopLevel(s){if(s==null)return '';if(s>=9)return '脾胃健运·黄金便便';if(s>=7)return '状态良好·小幅调理';if(s>=4)return '脾胃失调·需要重视';return '状态欠佳·建议调理/就医';}
 function poopPattern(rec){if(rec.type==='miss')return 'miss';const {shape,status,color,feels=[]}=rec;if(color==='red')return 'dampHeatBlood';if(color==='black')return 'stasisBlood';if(shape==='banana'&&status==='normal')return 'healthy';if(shape==='granular'||status==='constipated')return 'intestDry';if(shape==='soft'||status==='sticky')return 'spleenDamp';if(shape==='watery'||status==='diarrhea'){if(feels.includes('cold')||feels.includes('coldlimb'))return 'coldDamp';if(feels.includes('burn')||feels.includes('bitter'))return 'dampHeat';return 'watery';}if(shape==='flat')return 'qiStag';return 'mixed';}
 function isLateNight(t){const m=toMin(t);if(m==null)return false;return m>toMin('23:30')||m<toMin('05:00');}
@@ -633,14 +636,14 @@ function renderOverview(){
     if(rd.pages>0)cell.appendChild(Object.assign(el('span','tag pages'),{textContent:rd.pages+'页'}));
     if(state.options.otherSport&&getTt(ds,w).done)cell.appendChild(Object.assign(el('span','tag mk'),{textContent:'动'}));
     const pds=poopDayScore(ds);
-    if(pds!=null)cell.appendChild(Object.assign(el('span','tag poop'),{textContent:'便'}));
+    poopTags(cell,ds);
     cell.onclick=()=>openDayMenu(ds);
   }));
   c.appendChild(cal);
   v.appendChild(c);
   // legend
   const lg=el('div','legend');
-  lg.innerHTML=`<span><i class="dot" style="background:#e3ecff"></i>作息打卡</span><span><i class="dot" style="background:#cfe8df"></i>运动拉伸打卡</span><span><i class="dot" style="background:#fbd9da"></i>阅读打卡</span><span><i class="dot" style="background:#f3e9df"></i>便便健康</span>`;
+  lg.innerHTML=`<span><i class="dot" style="background:#e3ecff"></i>作息打卡</span><span><i class="dot" style="background:#cfe8df"></i>运动拉伸打卡</span><span><i class="dot" style="background:#fbd9da"></i>阅读打卡</span><span><i class="dot" style="background:#f3e9df"></i>排便完成</span><span><i class="dot" style="background:#e8eaed"></i>未排便</span>`;
   if(state.options.otherSport)lg.innerHTML+='<span><i class="dot" style="background:#efe7fb"></i>其他运动</span>';
   c.appendChild(lg);
   v.appendChild(todo);
@@ -803,11 +806,11 @@ function renderHealth(){
     if(exHas(ex)){cell.appendChild(Object.assign(el('span','tag ex'),{textContent:exTag(ex)}));cell.classList.add('cell-ex');}
     if(state.options.sleepQuality&&s.sleepQuality)cell.appendChild(Object.assign(el('span','tag mk'),{textContent:'★'+s.sleepQuality}));
     const hpds=poopDayScore(ds);
-    if(hpds!=null)cell.appendChild(Object.assign(el('span','tag poop'),{textContent:'便'}));
+    poopTags(cell,ds);
     cell.onclick=()=>openHealthDay(ds);
   }));
   const lg=el('div','legend');
-  lg.innerHTML=`<span><i class="dot" style="background:#e3ecff"></i>作息打卡</span><span><i class="dot" style="background:#cfe8df"></i>运动拉伸打卡</span><span><i class="dot" style="background:#f3e9df"></i>便便健康</span>`;
+  lg.innerHTML=`<span><i class="dot" style="background:#e3ecff"></i>作息打卡</span><span><i class="dot" style="background:#cfe8df"></i>运动拉伸打卡</span><span><i class="dot" style="background:#f3e9df"></i>排便完成</span><span><i class="dot" style="background:#e8eaed"></i>未排便</span>`;
   if(state.options.sleepQuality)lg.innerHTML+='<span><i class="dot" style="background:#efe7fb"></i>睡眠品质</span>';
   c.appendChild(lg);v.appendChild(c);
   // stats
