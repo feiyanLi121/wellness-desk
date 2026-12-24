@@ -62,8 +62,14 @@ label{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
 .tag.green{background:var(--green);color:var(--green-t)}
 .tag.yellow{background:var(--yellow);color:var(--yellow-t)}
 .tag.red{background:var(--red);color:var(--red-t)}
-.tag.sleep{background:#e3ecff;color:#2f4fb0;font-weight:700}
-.tag.ex{background:#cfe8df;color:#1f6b54;font-weight:700}
+/* 运动拉伸：同一绿色系的 6 档强度（由深到浅），每项运动固定一档 */
+.cal-cell .tag.ex{display:block;width:fit-content;margin:3px 0 0;font-weight:700}
+.tag.ex1{background:#14503f;color:#fff}
+.tag.ex2{background:#1f6b54;color:#fff}
+.tag.ex3{background:#2e8b6f;color:#fff}
+.tag.ex4{background:#55a88c;color:#fff}
+.tag.ex5{background:#8cc6b0;color:#0f3d2e}
+.tag.ex6{background:#c2e2d6;color:#1f6b54}
 .tag.pages{background:#fbd9da;color:#a8323a;font-weight:700}
 .tag.mk{background:#efe7fb;color:#6b46c1}
 .tag.diary{background:#fde7f3;color:#b13a86;font-weight:700}
@@ -298,8 +304,6 @@ async function syncNow(){
 const UI={member:'me',year:new Date().getFullYear(),month:new Date().getMonth(),scope:'month',reviewScope:'week',poopScope:'month'};
 
 /* ============ 数据访问器 ============ */
-function getSleep(d,w){return (state.sleep[d]&&state.sleep[d][w])||{targetSleep:state.persons[w].targetSleep,targetWake:state.persons[w].targetWake,actualSleep:'',actualWake:'',restDay:false,sleepQuality:null,makeup:false};}
-function setSleep(d,w,o){(state.sleep[d]=state.sleep[d]||{})[w]=Object.assign(getSleep(d,w),o);}
 function getEx(d,w){return (state.exercise[d]&&state.exercise[d][w])||{type:'none',types:[],otherNote:'',note:'',restDay:false,makeup:false};}
 function setEx(d,w,o){(state.exercise[d]=state.exercise[d]||{})[w]=Object.assign(getEx(d,w),o);}
 /* 运动拉伸项目：key / 全称 / 日历简称 */
@@ -315,9 +319,15 @@ function exTypes(rec){
 }
 function exShort(k){const f=EX_TYPES.find(t=>t[0]===k);return f?f[2]:k;}
 function exName(k){const f=EX_TYPES.find(t=>t[0]===k);return f?f[1]:k;}
-function exTag(rec){const ts=exTypes(rec);if(!ts.length)return '';return exShort(ts[0])+(ts.length>1?'+'+(ts.length-1):'');}
+/* 每项运动对应绿色系的一个强度档位：金刚1(最深) → 其他6(最浅) */
+function exShade(k){const i=EX_TYPES.findIndex(t=>t[0]===k);return 'ex'+((i<0?EX_TYPES.length-1:i)+1);}
+/* 日历标签：每项运动一个独立标签，各占一行，用同色不同强度区分 */
+function exTags(cell,rec){const ts=exTypes(rec);if(!ts.length)return false;ts.forEach(k=>{cell.appendChild(Object.assign(el('span','tag ex '+exShade(k)),{textContent:exShort(k)}));});return true;}
 function exHas(rec){return exTypes(rec).length>0;}
 function exNames(rec){return exTypes(rec).map(exName).join('、');}
+/* 图例：列出全部运动项目及其对应色阶 */
+const EX_SHADE_BG={ex1:'#14503f',ex2:'#1f6b54',ex3:'#2e8b6f',ex4:'#55a88c',ex5:'#8cc6b0',ex6:'#c2e2d6'};
+function exLegendHTML(){return EX_TYPES.map(([k,n])=>`<span><i class="dot" style="background:${EX_SHADE_BG[exShade(k)]}"></i>${n}</span>`).join('');}
 function getRead(d,w){return (state.reading[d]&&state.reading[d][w])||{pages:0,book:'',note:'',restDay:false,makeup:false};}
 function setRead(d,w,o){(state.reading[d]=state.reading[d]||{})[w]=Object.assign(getRead(d,w),o);}
 function bookPages(w,name){let t=0;for(const d in state.reading){const r=state.reading[d][w];if(r&&r.book===name)t+=(Number(r.pages)||0);}return t;}
@@ -353,13 +363,9 @@ function meritGoalCard(){
 }
 
 /* ============ 计分逻辑 ============ */
-function sleepDev(target,actual){const t=toMin(target),a=toMin(actual);if(t==null||a==null)return null;let aa=a;if(aa<360&&t>1080)aa+=1440;return Math.abs(aa-t);}
-function sleepStatus(rec){if(!rec||rec.restDay)return null;if(!rec.actualSleep||!rec.actualWake)return null;const sd=sleepDev(rec.targetSleep,rec.actualSleep),wd=sleepDev(rec.targetWake,rec.actualWake);if(sd==null||wd==null)return null;const dev=Math.max(sd,wd);return dev<=15?'green':dev<=45?'yellow':'red';}
-function sleepDayScore(rec){const s=sleepStatus(rec);return s==='green'?100:s==='yellow'?60:s==='red'?0:null;}
 function exPoints(x){if(x&&typeof x==='object')return Math.min(exTypes(x).length,2);return x==='both'?2:(x==='none'||!x)?0:1;}
 function streak(w){let cur=today();let r=state.exercise[cur]&&state.exercise[cur][w];if(!(r&&exHas(r)&&!r.restDay)){cur=addDays(today(),-1);r=state.exercise[cur]&&state.exercise[cur][w];if(!(r&&exHas(r)&&!r.restDay))return 0;}let c=0;while(true){const rec=state.exercise[cur]&&state.exercise[cur][w];if(rec&&exHas(rec)&&!rec.restDay)c++;else break;cur=addDays(cur,-1);if(c>3650)break;}return c;}
 function scopeDays(){const out=[];if(UI.scope==='week'){let d=parseD(today());const dow=(d.getDay()+6)%7;const start=addDays(today(),-dow);for(let i=0;i<7;i++)out.push(addDays(start,i));}else{const dim=daysInMonth(UI.year,UI.month);for(let i=1;i<=dim;i++)out.push(`${UI.year}-${pad(UI.month+1)}-${pad(i)}`);}return out;}
-function sleepMonthScore(w){let s=0,n=0;scopeDays().forEach(d=>{const sc=sleepDayScore(getSleep(d,w));if(sc!=null){s+=sc;n++;}});return n?s/n:null;}
 function exerciseMonthScore(w){let pts=0;const days=scopeDays();days.forEach(d=>{const r=state.exercise[d]&&state.exercise[d][w];if(r&&!r.restDay)pts+=exPoints(r);});const denom=(UI.scope==='week'?7:daysInMonth(UI.year,UI.month))*2;return Math.min(100,pts/denom*100);}
 function readingMonthTotal(w){let t=0;scopeDays().forEach(d=>{const r=state.reading[d]&&state.reading[d][w];if(r)t+=Number(r.pages)||0;});return t;}
 function readingMonthScore(w){const g=state.persons[w].readGoal;if(!g)return null;const denom=(UI.scope==='week'?7:daysInMonth(UI.year,UI.month))*g;return Math.min(100,readingMonthTotal(w)/denom*100);}
@@ -412,15 +418,11 @@ function poopDayKinds(ds){const rs=poopRecords(ds);return {done:rs.some(r=>r.typ
 function poopTags(cell,ds){const k=poopDayKinds(ds);if(k.done)cell.appendChild(Object.assign(el('span','tag poop'),{textContent:'便'}));if(k.miss)cell.appendChild(Object.assign(el('span','tag poop-miss'),{textContent:'未排'}));}
 function poopLevel(s){if(s==null)return '';if(s>=9)return '脾胃健运·黄金便便';if(s>=7)return '状态良好·小幅调理';if(s>=4)return '脾胃失调·需要重视';return '状态欠佳·建议调理/就医';}
 function poopPattern(rec){if(rec.type==='miss')return 'miss';const {shape,status,color,feels=[]}=rec;if(color==='red')return 'dampHeatBlood';if(color==='black')return 'stasisBlood';if(shape==='banana'&&status==='normal')return 'healthy';if(shape==='granular'||status==='constipated')return 'intestDry';if(shape==='soft'||status==='sticky')return 'spleenDamp';if(shape==='watery'||status==='diarrhea'){if(feels.includes('cold')||feels.includes('coldlimb'))return 'coldDamp';if(feels.includes('burn')||feels.includes('bitter'))return 'dampHeat';return 'watery';}if(shape==='flat')return 'qiStag';return 'mixed';}
-function isLateNight(t){const m=toMin(t);if(m==null)return false;return m>toMin('23:30')||m<toMin('05:00');}
 function poopLinkAnalysis(ds){
   const days=[];for(let i=0;i<3;i++)days.push(addDays(ds,-i));
-  let late=0,lateWake=0,allGood=true,exDays=0;
-  days.forEach(d=>{const s=getSleep(d,'me');if(s&&!s.restDay&&s.actualSleep&&isLateNight(s.actualSleep))late++;if(s&&!s.restDay&&s.actualWake&&toMin(s.actualWake)>toMin('8:30'))lateWake++;if(sleepStatus(s)!=='green')allGood=false;const ex=getEx(d,'me');if(ex&&!ex.restDay&&exHas(ex))exDays++;});
+  let exDays=0;
+  days.forEach(d=>{const ex=getEx(d,'me');if(ex&&!ex.restDay&&exHas(ex))exDays++;});
   const parts=[];
-  if(late>=2)parts.push('结合你近期作息偏晚、熬夜较多的情况，熬夜暗耗肝肾阴血，肠道津液失于濡养，是加重大便干结、排便不畅的核心诱因；同时熬夜损伤脾胃阳气，也会导致水湿运化无力，加重便溏黏腻。');
-  if(lateWake>=2)parts.push('近期晨起偏晚，大肠经当令之时（5-7点）未顺应气机升发，肠道蠕动节律紊乱，易导致排便无力、便意迟钝。');
-  if(late<2&&lateWake<2&&allGood)parts.push('你近期作息规律，顺应脏腑节律，脾胃气机调畅，是维持排便正常的有利因素，继续保持可进一步改善肠道状态。');
   if(exDays<=1)parts.push('近期运动拉伸偏少，久坐不动则周身气机郁滞，脾胃运化乏力，水湿代谢失常，既会加重便秘的气滞不畅，也会导致便溏黏腻难以恢复。');
   else parts.push('你近期坚持运动拉伸，周身气血流通，脾胃气机得以舒展，有助于肠道传导功能恢复，建议继续保持规律练习。');
   return parts;
@@ -445,7 +447,7 @@ function poopQuickCard(){
   card.innerHTML='<h2>🚽 今日排便打卡</h2>';
   const tRecs=poopRecords(today());
   const sub=el('p','muted');
-  sub.textContent=tRecs.length?`今日已记录 ${tRecs.length} 次，最差评分 ${poopDayScore(today()).toFixed(1)} · ${poopLevel(poopDayScore(today()))}`:'记录今日排便情况，自动联动作息与运动拉伸数据，给出中医辨证、评分与调理建议。';
+  sub.textContent=tRecs.length?`今日已记录 ${tRecs.length} 次，最差评分 ${poopDayScore(today()).toFixed(1)} · ${poopLevel(poopDayScore(today()))}`:'记录今日排便情况，自动联动运动拉伸数据，给出中医辨证、评分与调理建议。';
   card.appendChild(sub);
   const row=el('div','row');
   const done=el('button','btn primary');done.style.flex='1';done.style.padding='16px';done.style.fontSize='15px';done.textContent='✅ 拉完了';done.onclick=()=>openPoopDetail(today(),{});
@@ -630,9 +632,8 @@ function renderOverview(){
   const cal=el('div');
   cal.appendChild(buildCalendar(UI.year,UI.month,(cell,ds,d)=>{
     cell.appendChild(Object.assign(el('div','dnum'),{textContent:d}));
-    const s=getSleep(ds,w);const ex=getEx(ds,w);const rd=getRead(ds,w);
-    if(sleepStatus(s))cell.appendChild(Object.assign(el('span','tag sleep'),{textContent:'睡'}));
-    if(exHas(ex)){cell.appendChild(Object.assign(el('span','tag ex'),{textContent:exTag(ex)}));cell.classList.add('cell-ex');}
+    const ex=getEx(ds,w);const rd=getRead(ds,w);
+    if(exTags(cell,ex))cell.classList.add('cell-ex');
     if(rd.pages>0)cell.appendChild(Object.assign(el('span','tag pages'),{textContent:rd.pages+'页'}));
     if(state.options.otherSport&&getTt(ds,w).done)cell.appendChild(Object.assign(el('span','tag mk'),{textContent:'动'}));
     const pds=poopDayScore(ds);
@@ -643,7 +644,7 @@ function renderOverview(){
   v.appendChild(c);
   // legend
   const lg=el('div','legend');
-  lg.innerHTML=`<span><i class="dot" style="background:#e3ecff"></i>作息打卡</span><span><i class="dot" style="background:#cfe8df"></i>运动拉伸打卡</span><span><i class="dot" style="background:#fbd9da"></i>阅读打卡</span><span><i class="dot" style="background:#f3e9df"></i>排便完成</span><span><i class="dot" style="background:#e8eaed"></i>未排便</span>`;
+  lg.innerHTML=exLegendHTML()+`<span><i class="dot" style="background:#fbd9da"></i>阅读打卡</span><span><i class="dot" style="background:#f3e9df"></i>排便完成</span><span><i class="dot" style="background:#e8eaed"></i>未排便</span>`;
   if(state.options.otherSport)lg.innerHTML+='<span><i class="dot" style="background:#efe7fb"></i>其他运动</span>';
   c.appendChild(lg);
   v.appendChild(todo);
@@ -651,8 +652,6 @@ function renderOverview(){
 function todoList(w){
   const box=el('div');
   const items=[];
-  const s=getSleep(today(),w);
-  items.push({ic:'😴',nm:'作息打卡',ok:!!(s&&s.actualSleep&&s.actualWake)});
   const ex=getEx(today(),w);
   items.push({ic:'🧘',nm:'运动拉伸打卡',ok:exHas(ex)});
   activeChallenges().forEach(ch=>{items.push({ic:'🎯',nm:'挑战：'+ch.name,ok:!!(ch.checkins&&ch.checkins[today()]!=null)});});
@@ -668,7 +667,6 @@ function openDayMenu(ds){
   const future=isFuture(ds);
   c.innerHTML=`<p class="muted">选择要录入的模块（${ds}）</p>`;
   const mk=(label,fn)=>{if(future)return;const b=el('button','btn sm primary');b.style.margin='4px';b.textContent=label;b.onclick=()=>{closeModal();fn();};c.appendChild(b);};
-  mk('😴 作息',()=>openSleepModal(ds,UI.member));
   mk('🧘 运动拉伸',()=>openExerciseModal(ds,UI.member));
   mk('📖 阅读',()=>openReadingModal(ds,UI.member));
   if(activeChallenges().length)mk('🎯 挑战',()=>pickChallengeCheckin(ds));
@@ -682,31 +680,11 @@ function openDayMenu(ds){
 }
 
 /* ============ 录入弹窗 ============ */
-function openSleepModal(ds,w){
-  const rec=getSleep(ds,w);const p=state.persons[w];
-  const existing=state.sleep[ds]&&state.sleep[ds][w];
-  const readOnly=isFuture(ds)||(!existing&&!canEdit(ds));
-  let html=`<div class="fld"><label>使用者</label>${memberBadge(w)}</div>
-    <div class="fld"><label>目标入睡</label><input type="time" id="m_ts" value="${rec.targetSleep}"></div>
-    <div class="fld"><label>目标起床</label><input type="time" id="m_tw" value="${rec.targetWake}"></div>
-    <div class="fld"><label>实际入睡</label><input type="time" id="m_as" value="${rec.actualSleep}"></div>
-    <div class="fld"><label>实际起床</label><input type="time" id="m_aw" value="${rec.actualWake}"></div>`;
-  if(state.options.sleepQuality)html+=`<div class="fld"><label>睡眠质量（1-5）</label><input type="number" min="1" max="5" id="m_sq" value="${rec.sleepQuality||''}"></div>`;
-  html+=`<div class="fld"><label><input type="checkbox" id="m_rest" ${rec.restDay?'checked':''}> 休息日（不计分）</label></div>`;
-  if(isFuture(ds))html+=futureBlock(ds);
-  else if(readOnly)html+=`<div class="note">该日期已超过7天补卡期限，仅可查看。</div>`;
-  else if(ds<today())html+=`<div class="note">补卡录入：该日期为过去日期，保存后将标记为补卡。</div>`;
-  const onDel=existing?()=>{delete state.sleep[ds][w];if(Object.keys(state.sleep[ds]).length===0)delete state.sleep[ds];save();renderAll();toast('已删除作息记录');}:null;
-  openModal(`${ds} 作息打卡`,html,()=>{
-    const o={targetSleep:val('m_ts'),targetWake:val('m_tw'),actualSleep:val('m_as'),actualWake:val('m_aw'),restDay:chk('m_rest'),sleepQuality:state.options.sleepQuality?Number(val('m_sq'))||null:null,makeup:ds<today()};
-    setSleep(ds,w,o);state.persons[w].targetSleep=o.targetSleep;state.persons[w].targetWake=o.targetWake;state.sleep[ds][w].updatedAt=Date.now();save();renderAll();toast('已保存作息');
-  },{readOnly,onDelete:onDel});
-}
 function openExerciseModal(ds,w){
   const rec=getEx(ds,w);const existing=state.exercise[ds]&&state.exercise[ds][w];
   const readOnly=isFuture(ds)||(!existing&&!canEdit(ds));
   const picked=exTypes(rec);
-  const boxes=EX_TYPES.map(([k,n])=>`<label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-weight:400;color:var(--ink)"><input type="checkbox" class="m_ex" value="${k}" ${picked.includes(k)?'checked':''}${readOnly?' disabled':''}> ${n}</label>`).join('');
+  const boxes=EX_TYPES.map(([k,n])=>`<label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-weight:400;color:var(--ink)"><input type="checkbox" class="m_ex" value="${k}" ${picked.includes(k)?'checked':''}${readOnly?' disabled':''}> <i class="dot" style="background:${EX_SHADE_BG[exShade(k)]}"></i> ${n}</label>`).join('');
   let html=`<div class="fld"><label>使用者</label>${memberBadge(w)}</div>
     <div class="fld"><label>运动拉伸内容（可多选）</label><div id="m_exbox">${boxes}</div></div>
     <div class="fld" id="m_other_wrap" style="${picked.includes('other')?'':'display:none'}"><label>其他运动（备注：）</label><input type="text" id="m_other" value="${esc(rec.otherNote||'')}" placeholder="如：跑步、游泳、跳绳"></div>
@@ -801,22 +779,17 @@ function renderHealth(){
   c.appendChild(head);
   c.appendChild(buildCalendar(UI.year,UI.month,(cell,ds,d)=>{
     cell.appendChild(Object.assign(el('div','dnum'),{textContent:d}));
-    const s=getSleep(ds,w);const ex=getEx(ds,w);
-    if(sleepStatus(s))cell.appendChild(Object.assign(el('span','tag sleep'),{textContent:'睡'}));
-    if(exHas(ex)){cell.appendChild(Object.assign(el('span','tag ex'),{textContent:exTag(ex)}));cell.classList.add('cell-ex');}
-    if(state.options.sleepQuality&&s.sleepQuality)cell.appendChild(Object.assign(el('span','tag mk'),{textContent:'★'+s.sleepQuality}));
-    const hpds=poopDayScore(ds);
+    const ex=getEx(ds,w);
+    if(exTags(cell,ex))cell.classList.add('cell-ex');
     poopTags(cell,ds);
     cell.onclick=()=>openHealthDay(ds);
   }));
   const lg=el('div','legend');
-  lg.innerHTML=`<span><i class="dot" style="background:#e3ecff"></i>作息打卡</span><span><i class="dot" style="background:#cfe8df"></i>运动拉伸打卡</span><span><i class="dot" style="background:#f3e9df"></i>排便完成</span><span><i class="dot" style="background:#e8eaed"></i>未排便</span>`;
-  if(state.options.sleepQuality)lg.innerHTML+='<span><i class="dot" style="background:#efe7fb"></i>睡眠品质</span>';
+  lg.innerHTML=exLegendHTML()+`<span><i class="dot" style="background:#f3e9df"></i>排便完成</span><span><i class="dot" style="background:#e8eaed"></i>未排便</span>`;
   c.appendChild(lg);v.appendChild(c);
   // stats
   const s2=el('div','card');s2.innerHTML='<h2>📊 本月数据</h2>';
   const grid=el('div','row');
-  grid.appendChild(statCard('作息平均得分',sleepMonthScore(w),v=>v==null?'—':Math.round(v)));
   grid.appendChild(statCard('运动拉伸出勤得分',exerciseMonthScore(w),v=>Math.round(v)));
   grid.appendChild(statCard('连续运动拉伸天数',streak(w),v=>v+'天'));
   grid.appendChild(statCard('运动拉伸总次数',exCount(w),v=>v+'次'));
@@ -831,7 +804,6 @@ function openHealthDay(ds){
   const future=isFuture(ds);
   c.innerHTML=`<p class="muted">${ds}</p>`;
   const mk=(label,fn)=>{if(future)return;const b=el('button','btn sm primary');b.style.margin='4px';b.textContent=label;b.onclick=()=>{closeModal();fn();};c.appendChild(b);};
-  mk('😴 作息',()=>openSleepModal(ds,UI.member));
   mk('🧘 运动拉伸',()=>openExerciseModal(ds,UI.member));
   if(future)c.insertAdjacentHTML('beforeend',futureBlock(ds));
   openModal(`${ds} 录入`,'',null,{readOnly:true});
@@ -1126,14 +1098,12 @@ function renderReview(){
   const seg=el('div','seg');
   [['week','周趋势'],['month','月趋势']].forEach(([k,n])=>{const b=el('button');b.textContent=n;b.className=UI.reviewScope===k?'active':'';b.onclick=()=>{UI.reviewScope=k;renderReview();};seg.appendChild(b);});
   head.appendChild(seg);c.appendChild(head);
-  c.appendChild(renderLineChart('作息平均得分',UI.reviewScope,'sleep'));
   c.appendChild(renderLineChart('运动拉伸出勤得分',UI.reviewScope,'exercise'));
   c.appendChild(renderLineChart('阅读页数',UI.reviewScope,'reading'));
   v.appendChild(c);
   // summary cards
   const s=el('div','card');s.innerHTML=`<h2>📋 ${UI.reviewScope==='week'?'本周':'本月'}小结</h2>`;
   const grid=el('div','row');
-  grid.appendChild(statCard('作息得分',sleepMonthScore(w),v=>v==null?'—':Math.round(v)));
   grid.appendChild(statCard('运动拉伸出勤',exerciseMonthScore(w),v=>Math.round(v)));
   grid.appendChild(statCard('阅读页数',readingMonthTotal(w),v=>v+'页'));
   grid.appendChild(statCard('运动拉伸连击',streak(w),v=>v+'天'));
@@ -1158,7 +1128,7 @@ function trends(scope,metric){
 function scopeMetric(metric,w,start,end){let s=0,n=0;let d=start;while(d<=end){const rec=metricSleepOrExOrRead(metric,w,d);if(rec!=null){if(metric==='reading')s+=rec;else{s+=rec;n++;}}d=addDays(d,1);}
   if(metric==='reading')return s;return n?s/n:null;}
 function monthMetric(metric,w,y,m){let s=0,n=0;const dim=daysInMonth(y,m);for(let i=1;i<=dim;i++){const d=`${y}-${pad(m+1)}-${pad(i)}`;const rec=metricSleepOrExOrRead(metric,w,d);if(rec!=null){if(metric==='reading')s+=rec;else{s+=rec;n++;}}}if(metric==='reading')return s;return n?s/n:null;}
-function metricSleepOrExOrRead(metric,w,d){if(metric==='sleep')return sleepDayScore(getSleep(d,w));if(metric==='exercise'){const r=state.exercise[d]&&state.exercise[d][w];if(r&&!r.restDay)return exPoints(r)/2*100;return null;}if(metric==='reading'){const r=state.reading[d]&&state.reading[d][w];if(r&&!r.restDay)return Number(r.pages)||0;return null;}return null;}
+function metricSleepOrExOrRead(metric,w,d){if(metric==='exercise'){const r=state.exercise[d]&&state.exercise[d][w];if(r&&!r.restDay)return exPoints(r)/2*100;return null;}if(metric==='reading'){const r=state.reading[d]&&state.reading[d][w];if(r&&!r.restDay)return Number(r.pages)||0;return null;}return null;}
 function renderLineChart(title,scope,metric){
   const w=UI.member;
   const box=el('div','card');box.style.marginTop='12px';
@@ -1255,11 +1225,9 @@ function renderSettings(){
   const p=state.persons[w];const row=el('div','row');row.style.alignItems='center';
   const nm=el('div','col');nm.innerHTML=`<label>称呼</label><input type="text" id="nm_${w}" value="${esc(p.name)}">`;
   const col=el('div','col');col.innerHTML=`<label>主题色</label><input type="color" id="col_${w}" value="${p.color}" style="height:38px">`;
-  const tS=el('div','col');tS.innerHTML=`<label>目标入睡</label><input type="time" id="ts_${w}" value="${p.targetSleep}">`;
-  const tW=el('div','col');tW.innerHTML=`<label>目标起床</label><input type="time" id="tw_${w}" value="${p.targetWake}">`;
   const rg=el('div','col');rg.innerHTML=`<label>阅读日目标(页)</label><input type="number" id="rg_${w}" value="${p.readGoal}">`;
-  row.appendChild(nm);row.appendChild(col);row.appendChild(tS);row.appendChild(tW);row.appendChild(rg);c.appendChild(row);
-  const saveM=el('button','btn primary');saveM.textContent='保存设置';saveM.onclick=()=>{state.persons[w].name=val('nm_'+w)||state.persons[w].name;state.persons[w].color=val('col_'+w);state.persons[w].targetSleep=val('ts_'+w);state.persons[w].targetWake=val('tw_'+w);state.persons[w].readGoal=Number(val('rg_'+w))||0;save();renderAll();toast('已保存');};
+  row.appendChild(nm);row.appendChild(col);row.appendChild(rg);c.appendChild(row);
+  const saveM=el('button','btn primary');saveM.textContent='保存设置';saveM.onclick=()=>{state.persons[w].name=val('nm_'+w)||state.persons[w].name;state.persons[w].color=val('col_'+w);state.persons[w].readGoal=Number(val('rg_'+w))||0;save();renderAll();toast('已保存');};
   c.appendChild(saveM);
   // 个性化
   c.appendChild(Object.assign(el('div','small-title'),{textContent:'🎨 个性化设置'}));
@@ -1273,7 +1241,7 @@ function renderSettings(){
   // options
   c.appendChild(Object.assign(el('div','small-title'),{textContent:'拓展模块（开关）'}));
   const optRow=el('div','row');
-  [['otherSport','🏓 其他运动打卡'],['sleepQuality','😴 睡眠质量标记'],['customReward','🎁 自定义文字奖惩']].forEach(([k,n])=>{
+  [['otherSport','🏓 其他运动打卡'],['customReward','🎁 自定义文字奖惩']].forEach(([k,n])=>{
     const col=el('div','col');col.style.display='flex';col.style.alignItems='center';col.style.gap='8px';
     const sw=el('label','switch');const cb=el('input');cb.type='checkbox';cb.checked=state.options[k];cb.onchange=()=>{state.options[k]=cb.checked;save();renderSettings();};const sl=el('span','slider');sw.appendChild(cb);sw.appendChild(sl);
     col.appendChild(sw);col.appendChild(document.createTextNode(n));optRow.appendChild(col);});
@@ -1282,9 +1250,9 @@ function renderSettings(){
   // reminders
   c.appendChild(Object.assign(el('div','small-title'),{textContent:'自动化提醒（页面打开时生效）'}));
   const rm=el('div','row');
-  [['sleep','😴 作息'],['exercise','🧘 运动拉伸'],['challenge','🎯 挑战']].forEach(([k,n])=>{const col=el('div','col');col.innerHTML=`<label><input type="checkbox" id="rmon_${k}" ${state.settings.reminders[k].on?'checked':''}> 启用${n}提醒</label><input type="time" id="rmt_${k}" value="${state.settings.reminders[k].time}">`;rm.appendChild(col);});
+  [['exercise','🧘 运动拉伸'],['challenge','🎯 挑战']].forEach(([k,n])=>{const col=el('div','col');col.innerHTML=`<label><input type="checkbox" id="rmon_${k}" ${state.settings.reminders[k].on?'checked':''}> 启用${n}提醒</label><input type="time" id="rmt_${k}" value="${state.settings.reminders[k].time}">`;rm.appendChild(col);});
   c.appendChild(rm);
-  const saveR=el('button','btn primary');saveR.textContent='保存提醒设置';saveR.onclick=()=>{['sleep','exercise','challenge'].forEach(k=>{state.settings.reminders[k].on=chk('rmon_'+k);state.settings.reminders[k].time=val('rmt_'+k);});save();toast('已保存');};
+  const saveR=el('button','btn primary');saveR.textContent='保存提醒设置';saveR.onclick=()=>{['exercise','challenge'].forEach(k=>{state.settings.reminders[k].on=chk('rmon_'+k);state.settings.reminders[k].time=val('rmt_'+k);});save();toast('已保存');};
   c.appendChild(saveR);
   c.appendChild(Object.assign(el('div','note'),{textContent:'提醒说明：纯离线应用，仅在页面保持打开时会在设定时间弹出浏览器通知+页面提示；关闭页面后无法后台提醒。'}));
   // 云端同步（多设备备份）
@@ -1346,7 +1314,7 @@ function applyImport(d,mode){
   migrate(state);ensureShape(state);save();renderAll();
 }
 function importData(file){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(d&&d.version){
-  const summary=[];['sleep','exercise','reading','diary','poop','otherSport','merit'].forEach(k=>{const o=d[k];const n=o?Object.keys(o).length:0;if(n)summary.push(`${k} ${n} 天`);});if(d.challenges&&d.challenges.list&&d.challenges.list.length)summary.push(`挑战 ${d.challenges.list.length} 个`);if(d.books&&d.books.length)summary.push(`书目 ${d.books.length} 本`);
+  const summary=[];['exercise','reading','diary','poop','otherSport','merit'].forEach(k=>{const o=d[k];const n=o?Object.keys(o).length:0;if(n)summary.push(`${k} ${n} 天`);});if(d.challenges&&d.challenges.list&&d.challenges.list.length)summary.push(`挑战 ${d.challenges.list.length} 个`);if(d.books&&d.books.length)summary.push(`书目 ${d.books.length} 本`);
   const body=`<div class="note">检测到备份文件，包含：</div><ul style="margin:8px 0;padding-left:20px"><li>版本：${esc(String(d.version))}</li>${summary.map(s=>`<li>${esc(s)}</li>`).join('')}</ul><p class="muted">请选择导入方式：</p>`;
   openModal('导入数据',body,
     ()=>{applyImport(d,'merge');toast('合并导入成功，本地与备份数据已按最新时间合并');},
@@ -1362,9 +1330,6 @@ function buildReport(w){
   const orig={sc:UI.scope,yr:UI.year,mo:UI.month};
   UI.scope='month';UI.year=curY;UI.month=curM;
   const days=scopeDays();
-  let g=0,y=0,r=0,sum=0,n=0;
-  days.forEach(d=>{const rec=getSleep(d,w);const sc=sleepDayScore(rec);if(sc!=null){sum+=sc;n++;const st=sleepStatus(rec);if(st==='green')g++;else if(st==='yellow')y++;else r++;}});
-  const sleepAvg=n?Math.round(sum/n):0;
   let exDays=0,exPts=0;
   days.forEach(d=>{const rec=state.exercise[d]&&state.exercise[d][w];if(rec&&!rec.restDay&&exHas(rec)){exDays++;exPts+=exPoints(rec);}});
   const stk=streak(w);
@@ -1375,38 +1340,31 @@ function buildReport(w){
   const readingBooks=state.books.filter(x=>x.owner===w&&!x.finished);
   const finishedBooks=state.books.filter(x=>x.owner===w&&x.finished);
   let sportCnt=0;if(state.options.otherSport)days.forEach(d=>{const t=getTt(d,w);if(t&&t.done)sportCnt++;});
-  let sqCnt=0;if(state.options.sleepQuality)days.forEach(d=>{const rec=getSleep(d,w);if(rec&&rec.sleepQuality)sqCnt++;});
   UI.scope=orig.sc;UI.year=orig.yr;UI.month=orig.mo;
   const L=[];
   L.push('# 一起来自律养生吧 · 数据报告');
   L.push(`导出时间：${today()}`);
   L.push(`使用者：${p.name}`);
   L.push('');
-  L.push(`## 一、本月作息（${curY}年${curM+1}月）`);
-  L.push(`- 目标：${p.targetSleep} 入睡 / ${p.targetWake} 起床`);
-  L.push(`- 达标 ${g} 天，轻微偏差 ${y} 天，不达标 ${r} 天（休息日不计）`);
-  L.push(`- 月平均得分：${sleepAvg} 分`);
-  L.push('');
-  L.push('## 二、本月运动拉伸');
+  L.push('## 一、本月运动拉伸');
   L.push(`- 出勤 ${exDays} 天，运动拉伸积分 ${exPts} 分`);
   L.push(`- 当前连续打卡：${stk} 天`);
   L.push('');
-  L.push('## 三、挑战');
+  L.push('## 二、挑战');
   L.push(`- ${challengeLine}`);
   const histList=state.challenges.list.filter(c=>c.settled);
   if(histList.length)L.push('- 已结算挑战：'+histList.map(c=>`${c.name}（${challengeDuration(c)}天，${c.success?'成功':'失败'}）`).join('；'));
   L.push('');
-  L.push('## 四、本月阅读');
+  L.push('## 三、本月阅读');
   L.push(`- 阅读日目标：${rGoal||'未设置'} 页`);
   L.push(`- 本月总页数：${rTotal} 页${rRate!=null?`（达成率 ${rRate}%）`:''}`);
   if(readingBooks.length)L.push(`- 在读：${readingBooks.map(b=>`${b.name}（已读 ${bookPages(w,b.name)} 页）`).join('；')}`);
   if(finishedBooks.length)L.push(`- 已读完：${finishedBooks.map(b=>`${b.name}（${bookPages(w,b.name)} 页）`).join('；')}`);
   L.push('');
-  L.push('## 五、拓展模块');
+  L.push('## 四、拓展模块');
   L.push(`- 其他运动：${sportCnt} 次`);
-  if(state.options.sleepQuality)L.push(`- 睡眠质量标记：${sqCnt} 天`);
   L.push('');
-  L.push('## 六、便便健康');
+  L.push('## 五、便便健康');
   {let pReg=0,pCon=0,pLoose=0,pMiss=0,pSum=0,pN=0;days.forEach(d=>{const d0=getPoopDay(d);if(d0&&d0.restDay)return;const rs=poopRecords(d);if(!rs.length)return;rs.forEach(r=>{if(r.type==='miss'){pMiss++;return;}pSum+=poopRecordScore(r);pN++;if(r.status==='constipated')pCon++;if(r.status==='diarrhea')pLoose++;});if(poopDayScore(d)>=7)pReg++;});if(pN>0)L.push(`- 本区间排便 ${pN} 次，平均健康评分 ${Math.round(pSum/pN)} 分`);else L.push('- 本区间暂无排便记录');L.push(`- 规律（≥7分）${pReg} 天，便秘 ${pCon} 天，便溏 ${pLoose} 天，未排便 ${pMiss} 天`);}
   L.push('');
   L.push('> 由「一起来自律养生吧」PWA 生成。');
@@ -1419,8 +1377,8 @@ function fallbackCopy(t){const ta=el('textarea');ta.value=t;ta.style.position='f
 
 /* ============ 提醒 ============ */
 function checkReminders(){const now=new Date();const cur=pad(now.getHours())+':'+pad(now.getMinutes());const ts=today();
-  ['sleep','exercise','challenge'].forEach(mod=>{const r=state.settings.reminders[mod];if(r&&r.on&&r.time===cur){const last=state.settings._reminded&&state.settings._reminded[mod];if(last!==ts){notify(`打卡提醒·${modName(mod)}`,`该打卡啦：${modName(mod)}`);state.settings._reminded=state.settings._reminded||{};state.settings._reminded[mod]=ts;save();}}});}
-function modName(m){return m==='sleep'?'作息':m==='exercise'?'运动拉伸':m==='challenge'?'挑战':'雅思';}
+  ['exercise','challenge'].forEach(mod=>{const r=state.settings.reminders[mod];if(r&&r.on&&r.time===cur){const last=state.settings._reminded&&state.settings._reminded[mod];if(last!==ts){notify(`打卡提醒·${modName(mod)}`,`该打卡啦：${modName(mod)}`);state.settings._reminded=state.settings._reminded||{};state.settings._reminded[mod]=ts;save();}}});}
+function modName(m){return m==='exercise'?'运动拉伸':m==='challenge'?'挑战':'雅思';}
 function notify(title,body){if('Notification'in window&&Notification.permission==='granted'){try{new Notification(title,{body});}catch(e){}}toast(body);}
 
 /* ============ 路由 & 渲染 ============ */
@@ -1431,16 +1389,15 @@ function renderAll(){['overview','health','challenge','reading','diary','merit',
 /* ============ 帮助 ============ */
 function showHelp(){
   const html=`<div class="fld"><b>欢迎使用一起来自律养生吧</b></div>
-  <div class="fld"><p><b>三大板块：</b>身体健康（作息+运动拉伸）、挑战、阅读记录，配合月历视图与趋势复盘，帮助你一个人也能坚持自律。</p></div>
-  <div class="fld"><p><b>录入时间规则：</b>所有模块（作息 / 运动拉伸 / 阅读 / 挑战 / 便便 / 321日记 / 功过录）都<b>只能记录今天或过去的日期</b>；未来日期在月历中显示为灰色，点击后只提示、不可录入内容。过去的日期可随时补记。</p></div>
+  <div class="fld"><p><b>三大板块：</b>身体健康（运动拉伸+便便健康）、挑战、阅读记录，配合月历视图与趋势复盘，帮助你一个人也能坚持自律。</p></div>
+  <div class="fld"><p><b>录入时间规则：</b>所有模块（运动拉伸 / 阅读 / 挑战 / 便便 / 321日记 / 功过录）都<b>只能记录今天或过去的日期</b>；未来日期在月历中显示为灰色，点击后只提示、不可录入内容。过去的日期可随时补记。</p></div>
   <div class="fld"><p><b>计分规则：</b></p>
-    <p>· 作息：实际与目标偏差≤15分钟=绿(100分)，≤45分钟=黄(60分)，其余=红(0分)。休息日不计分。</p>
     <p>· 运动拉伸：金刚功 / 八段锦 / 肩颈拉伸 / 腰部拉伸 / 乒乓球 / 其他运动（可多选，勾选"其他运动"需填备注）。每天选 1 项得 1 分，选 2 项及以上得 2 分（满分），未选 0 分。统计连续天数。</p>
     <p>· 挑战：自定义任意坚持类小目标（如雅思背单词、运动、早睡早起），记录每日打卡与成败收获。可同时开启多个挑战，每个挑战独立打卡、结算与归档。</p>
     <p>· 321日记：每天记录 3 件感恩/开心、2 件可改进（含情绪底层原因）、1 句自我肯定；在「321日记」页用日历点日期回看或补写，今天可记录、未来不可写。</p>
     <p>· 功过录：在「功过录」页用日历逐日记录今天是否做了好事/善事、是否做了恶事，勾选后需写明具体是什么事（每行一条）。善恶可同时记录，月历以绿「善」/红「恶」标记，并统计本月行善、作恶天数与条数。可在页面顶部设置「本月/本年善事目标」，日历下方实时显示已做件数与达成进度（自动统计自每日填写的善事条数）。</p>
     <p>· 阅读：当日页数≥日目标即完成，统计周/月总量。</p>
-    <p>· 便便健康：在「身体健康」页点「今日排便打卡」，可快速记录或填写详细维度（颜色/状态/形状/量/伴随感受）。系统自动联动近3天作息与运动拉伸数据，给出中医辨证、评分与调理建议；支持一日多次、7天内补卡，并在月历以绿/黄/红展示健康度。</p></div>
+    <p>· 便便健康：在「身体健康」页点「今日排便打卡」，可快速记录或填写详细维度（颜色/状态/形状/量/伴随感受）。系统自动联动近3天运动拉伸数据，给出中医辨证、评分与调理建议；支持一日多次、7天内补卡，并在月历以绿/黄/红展示健康度。</p></div>
   <div class="fld"><p><b>补卡与豁免：</b>过去7天内可补卡（自动标记）；录入时勾选"休息日"可豁免计分，历史数据保留。目标可随时修改，不影响历史。</p></div>
   <div class="fld"><p><b>数据与提醒：</b>数据保存在本浏览器（localStorage），可用"设置→导出/导入"做备份或换设备迁移。提醒仅在页面打开时弹出通知。</p></div>
   <div class="fld"><p><b>云端同步（多设备备份）：</b>在「设置 → 云端同步」填写多设备共同的服务器地址并启用，即可在手机与电脑间同步备份。需先运行 server.js（详见仓库说明）。服务器不可达时仅本机可用。</p></div>
