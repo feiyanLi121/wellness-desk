@@ -92,6 +92,12 @@ label{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
 .stat{background:#f7faf8;border-radius:12px;padding:14px;text-align:center}
 .stat .v{font-size:26px;font-weight:800;color:var(--primary-d)}
 .stat .l{font-size:12px;color:var(--sub);margin-top:2px}
+/* 本月各运动项目次数 */
+.ex-counts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:6px}
+.ex-count{display:flex;align-items:center;gap:8px;background:#f7faf8;border-radius:10px;padding:9px 12px;font-size:13px;color:var(--ink)}
+.ex-count b{margin-left:auto;color:var(--primary-d);font-size:15px;font-weight:800;white-space:nowrap}
+.ex-count.zero{opacity:.55}
+.ex-count.zero b{color:var(--sub)}
 .bar{height:14px;border-radius:8px;background:#e7efe9;overflow:hidden;margin:6px 0}
 .bar>i{display:block;height:100%;background:linear-gradient(90deg,#3aa183,#2e8b6f)}
 .bar.b{background:#fcefdc}
@@ -775,18 +781,28 @@ function renderHealth(){
   const v=$('view-health');v.innerHTML='';
   const c=el('div','card');
   const head=el('div','cal-head');
-  head.innerHTML=`<h2>💪 身体健康 · 打卡月历</h2>`;
+  head.innerHTML=`<h2>💪 身体健康 · 运动拉伸打卡月历</h2>`;
   c.appendChild(head);
   c.appendChild(buildCalendar(UI.year,UI.month,(cell,ds,d)=>{
     cell.appendChild(Object.assign(el('div','dnum'),{textContent:d}));
     const ex=getEx(ds,w);
     if(exTags(cell,ex))cell.classList.add('cell-ex');
-    poopTags(cell,ds);
     cell.onclick=()=>openHealthDay(ds);
   }));
   const lg=el('div','legend');
-  lg.innerHTML=exLegendHTML()+`<span><i class="dot" style="background:#f3e9df"></i>排便完成</span><span><i class="dot" style="background:#e8eaed"></i>未排便</span>`;
-  c.appendChild(lg);v.appendChild(c);
+  lg.innerHTML=exLegendHTML();
+  c.appendChild(lg);
+  // 本月各运动项目次数
+  c.appendChild(Object.assign(el('div','small-title'),{textContent:'本月各运动次数'}));
+  const cntBox=el('div','ex-counts');
+  const cnts=exTypeCounts(w);
+  EX_TYPES.forEach(([k,n])=>{
+    const row=el('div','ex-count'+(cnts[k]?'':' zero'));
+    row.innerHTML=`<i class="dot" style="background:${EX_SHADE_BG[exShade(k)]}"></i><span>${n}</span><b>${cnts[k]} 次</b>`;
+    cntBox.appendChild(row);
+  });
+  c.appendChild(cntBox);
+  v.appendChild(c);
   // stats
   const s2=el('div','card');s2.innerHTML='<h2>📊 本月数据</h2>';
   const grid=el('div','row');
@@ -798,6 +814,8 @@ function renderHealth(){
   v.appendChild(poopReportCard());
 }
 function exCount(w){let c=0;scopeDays().forEach(d=>{const r=state.exercise[d]&&state.exercise[d][w];if(r&&exHas(r)&&!r.restDay)c++;});return c;}
+/* 本月各运动项目打卡天数：按项目分别统计（休息日不计） */
+function exTypeCounts(w){const m={};EX_TYPES.forEach(([k])=>{m[k]=0;});scopeDays().forEach(d=>{const r=state.exercise[d]&&state.exercise[d][w];if(r&&!r.restDay)exTypes(r).forEach(k=>{if(m[k]!=null)m[k]++;});});return m;}
 function statCard(label,val,fmtFn){const col=el('div','col');const st=el('div','stat');st.innerHTML=`<div class="v">${fmtFn(val)}</div><div class="l">${esc(label)}</div>`;col.appendChild(st);return col;}
 function openHealthDay(ds){
   const c=el('div');
