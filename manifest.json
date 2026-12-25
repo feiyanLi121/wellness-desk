@@ -1,7 +1,7 @@
 {
-  "name": "一起来自律养生吧",
-  "short_name": "一起来自律",
-  "description": "作息 / 练功 / 挑战 / 阅读 / 便便健康打卡，月历复盘",
+  "name": "叶子记录",
+  "short_name": "叶子记录",
+  "description": "运动拉伸 / 挑战 / 阅读 / 321日记 / 功过录 / 便便健康打卡，月历复盘",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

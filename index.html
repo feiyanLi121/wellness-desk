@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>一起来自律养生吧</title>
+<title>叶子记录</title>
 <meta name="theme-color" content="#2e8b6f">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="一起来自律养生吧">
+<meta name="apple-mobile-web-app-title" content="叶子记录">
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icon.svg">
 <style>
@@ -144,7 +144,7 @@ input:checked+.slider:before{transform:translateX(22px)}
 </head>
 <body>
 <header>
-  <div class="brand">🌿 一起来自律养生吧</div>
+  <div class="brand">🍃 叶子记录</div>
   <div class="hdr-right">
     <button id="helpBtn">使用说明</button>
   </div>
@@ -198,7 +198,7 @@ function defaultState(){
     persons:{me:{name:'我',color:'#2e8b6f',targetSleep:'23:00',targetWake:'07:00',readGoal:20}},
     sleep:{}, exercise:{}, reading:{}, books:[], diary:{}, poop:{}, merit:{}, meritGoal:{month:0,year:0},
     challenges:{list:[],currentId:null},
-    options:{otherSport:false,sleepQuality:false,customReward:false,appTitle:'一起来自律养生吧',weekStart:'mon',defChallengeUnit:''},
+    options:{otherSport:false,sleepQuality:false,customReward:false,appTitle:'叶子记录',weekStart:'mon',defChallengeUnit:''},
     otherSport:{}, sleepQuality:{}, customReward:{rules:[],logs:[]},
     settings:{reminders:{sleep:{on:false,time:'22:30'},exercise:{on:false,time:'07:30'},challenge:{on:false,time:'20:00'}},_reminded:{}},
     sync:{url:''}
@@ -235,6 +235,11 @@ function migrate(s){
     delete s.ielts;
   }
   delete s.pk;
+  // 旧版默认工作台名称 → 新名称「叶子记录」（用户自定义过的名称不动）
+  if(s.options&&typeof s.options.appTitle==='string'){
+    const old=['一起来自律养生吧','一起来自律','自律养生学习工作台','双人自律养生学习工作台'];
+    if(old.includes(s.options.appTitle.trim()))s.options.appTitle='叶子记录';
+  }
   // 为旧记录补齐 updatedAt，保证后续合并导入能按最后写入生效
   const now=Date.now();
   ['sleep','exercise','reading','otherSport'].forEach(k=>{const o=s[k];if(!o)return;for(const d in o){const day=o[d];if(!day)continue;for(const w in day){const rec=day[w];if(rec&&typeof rec==='object'&&!rec.updatedAt)rec.updatedAt=now;}}});
@@ -1250,7 +1255,7 @@ function renderSettings(){
   // 个性化
   c.appendChild(Object.assign(el('div','small-title'),{textContent:'🎨 个性化设置'}));
   const pz=el('div','row');
-  const pzN=el('div','col');pzN.innerHTML=`<label>工作台名称</label><input type="text" id="opt_title" value="${esc(state.options.appTitle)}" placeholder="一起来自律养生吧">`;
+  const pzN=el('div','col');pzN.innerHTML=`<label>工作台名称</label><input type="text" id="opt_title" value="${esc(state.options.appTitle)}" placeholder="叶子记录">`;
   const pzW=el('div','col');pzW.innerHTML=`<label>每周起始日</label><select id="opt_week"><option value="mon"${state.options.weekStart==='mon'?' selected':''}>周一</option><option value="sun"${state.options.weekStart==='sun'?' selected':''}>周日</option></select>`;
   const pzU=el('div','col');pzU.innerHTML=`<label>默认挑战单位</label><input type="text" id="opt_unit" value="${esc(state.options.defChallengeUnit)}" placeholder="如：个 / 分钟 / 页">`;
   pz.appendChild(pzN);pz.appendChild(pzW);pz.appendChild(pzU);c.appendChild(pz);
@@ -1360,7 +1365,7 @@ function buildReport(w){
   let sportCnt=0;if(state.options.otherSport)days.forEach(d=>{const t=getTt(d,w);if(t&&t.done)sportCnt++;});
   UI.scope=orig.sc;UI.year=orig.yr;UI.month=orig.mo;
   const L=[];
-  L.push('# 一起来自律养生吧 · 数据报告');
+  L.push('# 叶子记录 · 数据报告');
   L.push(`导出时间：${today()}`);
   L.push(`使用者：${p.name}`);
   L.push('');
@@ -1385,7 +1390,7 @@ function buildReport(w){
   L.push('## 五、便便健康');
   {let pReg=0,pCon=0,pLoose=0,pMiss=0,pSum=0,pN=0;days.forEach(d=>{const d0=getPoopDay(d);if(d0&&d0.restDay)return;const rs=poopRecords(d);if(!rs.length)return;rs.forEach(r=>{if(r.type==='miss'){pMiss++;return;}pSum+=poopRecordScore(r);pN++;if(r.status==='constipated')pCon++;if(r.status==='diarrhea')pLoose++;});if(poopDayScore(d)>=7)pReg++;});if(pN>0)L.push(`- 本区间排便 ${pN} 次，平均健康评分 ${Math.round(pSum/pN)} 分`);else L.push('- 本区间暂无排便记录');L.push(`- 规律（≥7分）${pReg} 天，便秘 ${pCon} 天，便溏 ${pLoose} 天，未排便 ${pMiss} 天`);}
   L.push('');
-  L.push('> 由「一起来自律养生吧」PWA 生成。');
+  L.push('> 由「叶子记录」PWA 生成。');
   return L.join('\n');
 }
 function exportReport(w){const md=buildReport(w);const blob=new Blob([md],{type:'text/markdown'});const a=el('a');a.href=URL.createObjectURL(blob);a.download='wellness-report-'+today()+'.md';a.click();URL.revokeObjectURL(a.href);toast('已导出报告');}
@@ -1406,7 +1411,7 @@ function renderAll(){['overview','health','challenge','reading','diary','merit',
 
 /* ============ 帮助 ============ */
 function showHelp(){
-  const html=`<div class="fld"><b>欢迎使用一起来自律养生吧</b></div>
+  const html=`<div class="fld"><b>欢迎使用叶子记录</b></div>
   <div class="fld"><p><b>三大板块：</b>身体健康（运动拉伸+便便健康）、挑战、阅读记录，配合月历视图与趋势复盘，帮助你一个人也能坚持自律。</p></div>
   <div class="fld"><p><b>录入时间规则：</b>所有模块（运动拉伸 / 阅读 / 挑战 / 便便 / 321日记 / 功过录）都<b>只能记录今天或过去的日期</b>；未来日期在月历中显示为灰色，点击后只提示、不可录入内容。过去的日期可随时补记。</p></div>
   <div class="fld"><p><b>计分规则：</b></p>
@@ -1426,8 +1431,8 @@ function showHelp(){
 
 /* 应用名称（个性化）：同步到头部品牌文字与浏览器标题 */
 function applyBrand(){
-  const t=state.options.appTitle||'一起来自律养生吧';
-  const b=document.querySelector('.brand');if(b)b.textContent='🌿 '+t;
+  const t=state.options.appTitle||'叶子记录';
+  const b=document.querySelector('.brand');if(b)b.textContent='🍃 '+t;
   document.title=t;
 }
 
