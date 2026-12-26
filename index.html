@@ -62,8 +62,10 @@ label{display:block;font-size:13px;color:var(--sub);margin-bottom:4px}
 .tag.green{background:var(--green);color:var(--green-t)}
 .tag.yellow{background:var(--yellow);color:var(--yellow-t)}
 .tag.red{background:var(--red);color:var(--red-t)}
-/* 运动拉伸：同一绿色系的 6 档强度（由深到浅），每项运动固定一档 */
-.cal-cell .tag.ex{display:block;width:fit-content;margin:3px 0 0;font-weight:700}
+/* 总览日历：运动拉伸统一一种绿色 */
+.tag.ex{background:#cfe8df;color:#1f6b54;font-weight:700}
+/* 身体健康：每项运动一个专属色阶，各占一行 */
+.cal-cell .tag.exs{display:block;width:fit-content;margin:3px 0 0;font-weight:700}
 .tag.ex1{background:#14503f;color:#fff}
 .tag.ex2{background:#1f6b54;color:#fff}
 .tag.ex3{background:#2e8b6f;color:#fff}
@@ -332,11 +334,13 @@ function exShort(k){const f=EX_TYPES.find(t=>t[0]===k);return f?f[2]:k;}
 function exName(k){const f=EX_TYPES.find(t=>t[0]===k);return f?f[1]:k;}
 /* 每项运动对应绿色系的一个强度档位：金刚1(最深) → 其他6(最浅) */
 function exShade(k){const i=EX_TYPES.findIndex(t=>t[0]===k);return 'ex'+((i<0?EX_TYPES.length-1:i)+1);}
-/* 日历标签：每项运动一个独立标签，各占一行，用同色不同强度区分 */
-function exTags(cell,rec){const ts=exTypes(rec);if(!ts.length)return false;ts.forEach(k=>{cell.appendChild(Object.assign(el('span','tag ex '+exShade(k)),{textContent:exShort(k)}));});return true;}
+/* 总览日历用：合并成一个标签，统一绿色（首项 + 数量） */
+function exTag(rec){const ts=exTypes(rec);if(!ts.length)return '';return exShort(ts[0])+(ts.length>1?'+'+(ts.length-1):'');}
+/* 身体健康用：每项运动一个独立标签，各占一行，按项目分色 */
+function exTags(cell,rec){const ts=exTypes(rec);if(!ts.length)return false;ts.forEach(k=>{cell.appendChild(Object.assign(el('span','tag exs '+exShade(k)),{textContent:exShort(k)}));});return true;}
 function exHas(rec){return exTypes(rec).length>0;}
 function exNames(rec){return exTypes(rec).map(exName).join('、');}
-/* 图例：列出全部运动项目及其对应色阶 */
+/* 图例（身体健康）：列出全部运动项目及其对应色阶 */
 const EX_SHADE_BG={ex1:'#14503f',ex2:'#1f6b54',ex3:'#2e8b6f',ex4:'#55a88c',ex5:'#8cc6b0',ex6:'#c2e2d6'};
 function exLegendHTML(){return EX_TYPES.map(([k,n])=>`<span><i class="dot" style="background:${EX_SHADE_BG[exShade(k)]}"></i>${n}</span>`).join('');}
 function getRead(d,w){return (state.reading[d]&&state.reading[d][w])||{pages:0,book:'',note:'',restDay:false,makeup:false};}
@@ -644,7 +648,7 @@ function renderOverview(){
   cal.appendChild(buildCalendar(UI.year,UI.month,(cell,ds,d)=>{
     cell.appendChild(Object.assign(el('div','dnum'),{textContent:d}));
     const ex=getEx(ds,w);const rd=getRead(ds,w);
-    if(exTags(cell,ex))cell.classList.add('cell-ex');
+    if(exHas(ex)){cell.appendChild(Object.assign(el('span','tag ex'),{textContent:exTag(ex)}));cell.classList.add('cell-ex');}
     if(rd.pages>0)cell.appendChild(Object.assign(el('span','tag pages'),{textContent:rd.pages+'页'}));
     if(state.options.otherSport&&getTt(ds,w).done)cell.appendChild(Object.assign(el('span','tag mk'),{textContent:'动'}));
     const pds=poopDayScore(ds);
@@ -655,7 +659,7 @@ function renderOverview(){
   v.appendChild(c);
   // legend
   const lg=el('div','legend');
-  lg.innerHTML=exLegendHTML()+`<span><i class="dot" style="background:#fbd9da"></i>阅读打卡</span><span><i class="dot" style="background:#f3e9df"></i>排便完成</span><span><i class="dot" style="background:#e8eaed"></i>未排便</span>`;
+  lg.innerHTML=`<span><i class="dot" style="background:#cfe8df"></i>运动拉伸打卡</span><span><i class="dot" style="background:#fbd9da"></i>阅读打卡</span><span><i class="dot" style="background:#f3e9df"></i>排便完成</span><span><i class="dot" style="background:#e8eaed"></i>未排便</span>`;
   if(state.options.otherSport)lg.innerHTML+='<span><i class="dot" style="background:#efe7fb"></i>其他运动</span>';
   c.appendChild(lg);
   v.appendChild(todo);
